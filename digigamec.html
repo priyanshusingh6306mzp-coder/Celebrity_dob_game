@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Celebrity DOB Guess Game</title>
+<style>
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+  }
+
+  .screen {
+    display: none;
+    min-height: 100vh;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .active { display: flex; }
+
+  .card {
+    background: white;
+    color: #333;
+    width: 90%;
+    max-width: 750px;
+    padding: 30px;
+    border-radius: 20px;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+  }
+
+  h1, h2 {
+    text-align: center;
+    margin-bottom: 15px;
+    color: #5a67d8;
+  }
+
+  .instructions {
+    margin: 20px 0;
+    line-height: 1.6;
+  }
+
+  input {
+    width: 100%;
+    padding: 10px;
+    margin: 10px 0;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+  }
+
+  button {
+    padding: 12px 20px;
+    margin: 10px 5px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 16px;
+    transition: 0.3s;
+  }
+
+  .primary { background: #5a67d8; color: white; }
+  .danger { background: #e53e3e; color: white; }
+  .success { background: #38a169; color: white; }
+  .secondary { background: #718096; color: white; }
+
+  button:hover { opacity: 0.85; }
+
+  .disabled-btn {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+
+  .celebrity-name {
+    font-size: 28px;
+    text-align: center;
+    margin: 20px 0;
+    font-weight: bold;
+  }
+
+  #calculation {
+    text-align: center;
+    margin-bottom: 25px;
+    font-weight: 600;
+  }
+
+  .players {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .player-card {
+    flex: 1;
+    background: linear-gradient(135deg,#667eea,#764ba2);
+    color: white;
+    padding: 10px;
+    border-radius: 10px;
+    text-align: center;
+    font-size: 14px;
+  }
+
+  .result {
+    margin-top: 15px;
+    text-align: center;
+    font-weight: bold;
+    font-size: 18px;
+  }
+
+  .turn-indicator {
+    margin-top: 15px;
+    text-align: center;
+    font-weight: bold;
+    color: #5a67d8;
+  }
+</style>
+</head>
+<body>
+
+<!-- START SCREEN -->
+<div id="startScreen" class="screen active">
+  <div class="card">
+    <h1>🎬 Celebrity DOB Guess Game</h1>
+
+    <div class="instructions">
+      <p>• A famous celebrity name will be shown.</p>
+      <p>• Their Date of Birth (dd/mm/yyyy) will be used.</p>
+      <p>• All 8 digits of DOB will be added repeatedly until a single digit remains.</p>
+      <p>• Guess whether the final digit is <b>Below 5 (1-4)</b> or <b>Above 5 (6-9)</b>.</p>
+      <p>• Each player gets 5 chances.</p>
+      <p>• Correct guess = 2 points.</p>
+<hr>
+<p><b>Example (4 Digit Number Logic):</b></p>
+<p>
+If number is <b>6241</b><br>
+6 + 2 + 4 + 1 = 13<br>
+1 + 3 = 4<br>
+Final Digit = <b>4 (Below 5)</b>
+</p>
+    </div>
+
+    <h2>Enter Player Names</h2>
+    <input type="text" id="player1Input" placeholder="Player 1 Name" />
+    <input type="text" id="player2Input" placeholder="Player 2 Name" />
+
+    <div style="text-align:center">
+      <button class="primary" onclick="startGame()">🚀 Start Game</button>
+    </div>
+  </div>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="gameScreen" class="screen">
+  <div class="card">
+    <h1>Guess Below 5 or Above 5?</h1>
+
+    <div class="celebrity-name" id="celebrityName"></div>
+    <div id="calculation"></div>
+
+    <div class="players">
+      <div class="player-card">
+        <h3 id="p1Name"></h3>
+        <p>Score: <span id="score1">0</span></p>
+      </div>
+      <div class="player-card">
+        <h3 id="p2Name"></h3>
+        <p>Score: <span id="score2">0</span></p>
+      </div>
+    </div>
+
+    <div style="text-align:center">
+      <button id="belowBtn" class="danger" onclick="handleGuess('Below')">Below 5 (1-4)</button>
+      <button id="aboveBtn" class="success" onclick="handleGuess('Above')">Above 5 (6-9)</button>
+    </div>
+
+    <div class="result" id="result"></div>
+
+    <div style="text-align:center">
+      <button class="primary" onclick="newRound()">New Round</button>
+      <button class="secondary" onclick="resetScores()">Reset Score</button>
+      <button class="danger" onclick="goHome()">Home</button>
+    </div>
+
+    <div class="turn-indicator" id="turnIndicator"></div>
+  </div>
+</div>
+<script src="celebrities.js"></script>
+
+<script>
+
+let currentCelebrity;
+let finalDigit;
+let revealed = false;
+let player1 = "";
+let player2 = "";
+let score1 = 0;
+let score2 = 0;
+let currentPlayer = 1;
+let roundCount = 0;
+const maxRounds = 10;
+
+function updateTurnIndicator(){
+  let currentName = currentPlayer===1?player1:player2;
+  document.getElementById("turnIndicator").innerText = `🎯 ${currentName}'s Turn (${roundCount+1}/10)`;
+}
+
+function startGame() {
+  player1 = document.getElementById("player1Input").value || "Player 1";
+  player2 = document.getElementById("player2Input").value || "Player 2";
+
+  document.getElementById("p1Name").innerText = player1;
+  document.getElementById("p2Name").innerText = player2;
+
+  document.getElementById("startScreen").classList.remove("active");
+  document.getElementById("gameScreen").classList.add("active");
+
+  score1 = 0;
+  score2 = 0;
+  roundCount = 0;
+  currentPlayer = 1;
+
+  updateScores();
+  startRound();
+}
+
+function getRandomCelebrity(){
+  return celebrities[Math.floor(Math.random() * celebrities.length)];
+}
+
+function calculateFinalDigitFromDOB(dob){
+  let digits = dob.replace(/\//g, "");
+  let steps = digits.split("").join(" + ");
+  let sum = digits.split("").reduce((a,b)=>a+Number(b),0);
+
+  while(sum > 9){
+    steps += " = " + sum;
+    sum = sum.toString().split("").reduce((a,b)=>a+Number(b),0);
+  }
+
+  return {final: sum, steps: steps + " = " + sum};
+}
+
+function startRound(){
+  document.getElementById("belowBtn").classList.remove("disabled-btn");
+  document.getElementById("aboveBtn").classList.remove("disabled-btn");
+
+  currentCelebrity = getRandomCelebrity();
+  document.getElementById("celebrityName").innerText = currentCelebrity.name;
+
+  revealed = false;
+  document.getElementById("calculation").innerText = "";
+  document.getElementById("result").innerText = "";
+
+  updateTurnIndicator();
+}
+
+function handleGuess(choice) {
+  if(revealed || roundCount >= maxRounds) return;
+
+  const calc = calculateFinalDigitFromDOB(currentCelebrity.dob);
+  finalDigit = calc.final;
+
+  document.getElementById("calculation").innerText = 
+    `DOB: ${currentCelebrity.dob} → ${calc.steps}`;
+
+  const correct = (finalDigit <=4 && choice==='Below') || (finalDigit>=6 && choice==='Above');
+  let currentName = currentPlayer===1?player1:player2;
+
+  if(correct){
+    if(currentPlayer===1){ score1+=2; }
+    else{ score2+=2; }
+    document.getElementById("result").innerText = `Correct! ${currentName} gets 2 points!`;
+  } else {
+    document.getElementById("result").innerText = `Wrong! ${currentName} gets 0 points.`;
+  }
+
+  updateScores();
+
+  document.getElementById("belowBtn").classList.add("disabled-btn");
+  document.getElementById("aboveBtn").classList.add("disabled-btn");
+
+  revealed = true;
+  roundCount++;
+
+  if(roundCount === maxRounds){ showWinner(); }
+}
+
+function showWinner(){
+  let message = "";
+
+  if(score1 > score2){
+    message = `🏆 ${player1} Wins! Final Score: ${score1} - ${score2}`;
+  }
+  else if(score2 > score1){
+    message = `🏆 ${player2} Wins! Final Score: ${score1} - ${score2}`;
+  }
+  else{
+    message = `🤝 It's a Draw! Final Score: ${score1} - ${score2}`;
+  }
+
+  document.getElementById("result").innerText = message;
+}
+
+function updateScores(){
+  document.getElementById("score1").innerText = score1;
+  document.getElementById("score2").innerText = score2;
+}
+
+function newRound(){
+  if(roundCount >= maxRounds) return;
+  currentPlayer = currentPlayer===1?2:1;
+  startRound();
+}
+
+function resetScores(){
+  score1 = 0;
+  score2 = 0;
+  roundCount = 0;
+  currentPlayer = 1;
+  updateScores();
+  startRound();
+}
+
+function goHome(){
+  document.getElementById("gameScreen").classList.remove("active");
+  document.getElementById("startScreen").classList.add("active");
+}
+
+</script>
+
+</body>
+</html>
